@@ -62,8 +62,6 @@ Rectangle {
     }
     function openPlugin(row) {
         cancelPending(target)
-        if (pane && row.folder)
-            pane.startAt(row.folder)
         target.open(row.path)
     }
     function openDrive(drive) {

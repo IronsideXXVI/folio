@@ -1825,6 +1825,7 @@ private slots:
         QTemporaryDir home, pluginDir;
         QVERIFY(home.isValid() && pluginDir.isValid());
         const QString cloud = home.filePath("Google Drive");
+        const QString missing = home.filePath("Missing");
         QVERIFY(QDir().mkpath(cloud + "/Test"));
 
         const QString pollScript = QStringLiteral(
@@ -1832,9 +1833,10 @@ private slots:
             "cat <<'EOF'\n"
             "{\"items\":["
             "{\"id\":\"mounted\",\"name\":\"Google Drive\",\"open\":{\"path\":\"%1\"}},"
-            "{\"id\":\"unmounted\",\"name\":\"Cloud Run\",\"open\":{\"run\":[\"./open\"]}}"
+            "{\"id\":\"unmounted\",\"name\":\"Cloud Run\",\"open\":{\"run\":[\"./open\"]}},"
+            "{\"id\":\"missing\",\"name\":\"Missing Folder\",\"open\":{\"path\":\"%2\"}}"
             "]}\n"
-            "EOF\n").arg(cloud);
+            "EOF\n").arg(cloud, missing);
         const QString openScript = QStringLiteral(
             "#!/bin/sh\n"
             "printf '{\"path\":\"%1\"}\\n'\n").arg(cloud);
@@ -1946,6 +1948,16 @@ private slots:
         QTRY_COMPARE(scrolled(), 0.0);
         clickRow("Google Drive");
         QTRY_COMPARE(scrolled(), 261.0);
+
+        // A failed open leaves no pending scroll when the folder later appears.
+        backend.goUp();
+        QTRY_COMPARE(scrolled(), 0.0);
+        clickRow("Missing Folder");
+        QVERIFY(!backend.message().isEmpty());
+        QVERIFY(QDir().mkpath(missing));
+        backend.navigate(missing);
+        QTRY_COMPARE(backend.path(), missing);
+        QTRY_COMPARE(scrolled(), 0.0);
     }
 };
 
