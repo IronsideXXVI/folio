@@ -60,6 +60,12 @@ Rectangle {
                 m.target.pathChanged.disconnect(m.onLeft)
         pendingMounts = []
     }
+    function openPlugin(row) {
+        cancelPending(target)
+        if (pane && row.folder)
+            pane.startAt(row.folder)
+        target.open(row.path)
+    }
     function openDrive(drive) {
         if (drive.volume) {
             cancelPending(target)
@@ -116,7 +122,7 @@ Rectangle {
         if (!row)
             return
         if (row.root !== undefined)
-            sidebar.target.open(row.path)
+            openPlugin(row)
         else
             openDrive(row)
         finish()
@@ -711,7 +717,7 @@ Rectangle {
                             text: modelData.name
                             glyph: modelData.icon
                             active: sidebar.inside(modelData.root)
-                            onClicked: sidebar.target.open(modelData.path)
+                            onClicked: sidebar.openPlugin(modelData)
                             dismissText: modelData.forgettable ? qsTr("Remove from the sidebar") : ""
                             onDismissed: plugins.forget(itemRow.modelData.plugin, itemRow.modelData.id)
                         }
