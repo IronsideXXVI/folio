@@ -1823,7 +1823,7 @@ private slots:
     {
         QTemporaryDir home, pluginDir;
         QVERIFY(home.isValid() && pluginDir.isValid());
-        const QString cloud = home.filePath("Google Drive");
+        const QString cloud = home.filePath("Cloud Files");
         const QString missing = home.filePath("Missing");
         QVERIFY(QDir().mkpath(cloud + "/Test"));
 
