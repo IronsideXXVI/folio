@@ -1760,7 +1760,6 @@ private slots:
         engine.rootContext()->setContextProperty("fileOps", &fileOps);
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("plugins", &plugins);
-        engine.rootContext()->setContextProperty("chooser", QVariant::fromValue<QObject *>(nullptr));
         engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
 
         QQmlComponent component(&engine);
