@@ -202,7 +202,7 @@ signals:
     void activateRequested();
 
 private:
-    enum class Arrival { First, Unselected, Picked, LeftBehind };
+    enum class Arrival { First, Unselected, Picked, LeftBehind, StartAt };
 
     static QString gvfsRoot();
     QString trashPath() const;
@@ -221,7 +221,7 @@ private:
     void arrive(const QString &folder);
     // A plugin action finished: its busy text goes, and what it asks for
     // happens.
-    void finish(int run, const Plugins::Result &result, bool startAt = false);
+    void finish(int run, const Plugins::Result &result, Arrival arrival = Arrival::First);
     // Plugins' rows about the item described: those known, then the rest
     // as their commands answer. While `keep`, rows already shown stay until
     // there are others, so the same item asked about again doesn't flicker.

@@ -1856,71 +1856,31 @@ private slots:
         Translator translator(home.filePath("language"), home.path());
         Thumbnails thumbnails(home.filePath("cache"), {home.filePath("none")});
 
-        QQmlEngine engine;
-        engine.rootContext()->setContextProperty("backend", &backend);
-        engine.rootContext()->setContextProperty("places", &places);
-        engine.rootContext()->setContextProperty("theme", &theme);
-        engine.rootContext()->setContextProperty("fileOps", &fileOps);
-        engine.rootContext()->setContextProperty("translator", &translator);
-        engine.rootContext()->setContextProperty("plugins", &plugins);
-        engine.rootContext()->setContextProperty("chooser", QVariant::fromValue<QObject *>(nullptr));
-        engine.addImageProvider("thumb", new ThumbnailProvider(&thumbnails));
+        QmlTestHost host(&thumbnails);
+        host.setContextProperty("backend", &backend);
+        host.setContextProperty("places", &places);
+        host.setContextProperty("theme", &theme);
+        host.setContextProperty("fileOps", &fileOps);
+        host.setContextProperty("translator", &translator);
+        host.setContextProperty("plugins", &plugins);
+        host.setContextProperty("chooser", static_cast<QObject *>(nullptr));
+        QVERIFY2(host.loadUrl(QUrl::fromLocalFile(sourceFolder() + "/Main.qml")), qPrintable(host.lastError));
+        host.window->setProperty("viewMode", QStringLiteral("columns"));
+        QTRY_VERIFY(host.window->property("settled").toBool());
 
-        QQmlComponent component(&engine);
-        component.setData(R"(
-            import QtQuick
-            Window {
-                width: 1200; height: 480; visible: true
-                Item {
-                    id: paneStub
-                    property var paneBackend: backend
-                    property var paneFileOps: fileOps
-                    property bool asking: false
-                    property string viewMode: "columns"
-                    property var currentSort: ({ glyph: "sort-name", tip: "Sorted by name" })
-                    property var sortOrders: []
-                    function startAt(path) { columns.startAt(path) }
-                    function focusView() { columns.focusView() }
-                }
-                Connections {
-                    target: backend
-                    function onStartAtRequested(path) { paneStub.startAt(path) }
-                }
-                Sidebar { id: sidebar; objectName: "sidebar"; width: 190; height: parent.height; pane: paneStub }
-                FolderColumns { id: columns; x: 190; width: parent.width - 190; height: parent.height }
-                function scrolled() {
-                    const flick = columns.children[columns.children.length - 1]
-                    return flick.contentX
-                }
-                function rowNamed(label) {
-                    const stack = [sidebar]
-                    while (stack.length > 0) {
-                        const item = stack.pop()
-                        if (item.text === label && item.clicked)
-                            return item
-                        for (let i = 0; i < item.children.length; ++i)
-                            stack.push(item.children[i])
-                    }
-                    return null
-                }
-            }
-        )", QUrl::fromLocalFile(sourceFolder() + "/PluginStartAtTest.qml"));
-        std::unique_ptr<QObject> root(component.create());
-        QVERIFY2(root, qPrintable(component.errorString()));
-        auto *window = qobject_cast<QQuickWindow *>(root.get());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
-
-        const auto scrolled = [&] {
-            QVariant x;
-            QMetaObject::invokeMethod(root.get(), "scrolled", Q_RETURN_ARG(QVariant, x));
-            return x.toReal();
-        };
+        auto *root = host.window->contentItem();
+        auto *flick = findVisibleItem(root, [](QQuickItem *item) {
+            return item->inherits("QQuickFlickable") && item->parentItem()
+                   && item->parentItem()->property("columnStep").isValid();
+        });
+        QVERIFY(flick);
+        const auto scrolled = [&] { return flick->property("contentX").toReal(); };
         const auto clickRow = [&](const QString &label) {
-            QVariant rowVar;
-            QMetaObject::invokeMethod(root.get(), "rowNamed", Q_RETURN_ARG(QVariant, rowVar), Q_ARG(QVariant, label));
-            auto *row = qobject_cast<QQuickItem *>(rowVar.value<QObject *>());
+            auto *row = findVisibleItem(root, [&](QQuickItem *item) {
+                return item->property("rowIndex").isValid() && item->property("text").toString() == label;
+            });
             QVERIFY2(row, qPrintable("missing sidebar row: " + label));
-            QMetaObject::invokeMethod(row, "clicked");
+            QVERIFY(QMetaObject::invokeMethod(row, "clicked"));
         };
 
         // Starting from home, clicking a plugin item with open.path hides home's column.
